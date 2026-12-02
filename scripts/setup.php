@@ -123,10 +123,16 @@ studio_setup_field('document', 'field_file', 'file', 'File', 3, [
   'label' => 'above',
   'storage' => ['uri_scheme' => 'public'],
   'field' => [
-    'file_extensions' => 'pdf doc docx xls xlsx ppt pptx odt ods txt md',
+    'file_extensions' => 'pdf doc docx xls xlsx ppt pptx odt ods txt md htm',
     'file_directory' => 'documents',
   ],
 ]);
+$document_file_field = FieldConfig::loadByName('node', 'document', 'field_file');
+$file_extensions = preg_split('/\s+/', trim($document_file_field->getSetting('file_extensions')));
+if (!in_array('htm', $file_extensions, TRUE)) {
+  $file_extensions[] = 'htm';
+  $document_file_field->setSetting('file_extensions', implode(' ', $file_extensions))->save();
+}
 
 studio_setup_type('channel', 'Social channel', 'A social network the studio runs channels on.');
 studio_setup_text_fields('channel', FALSE);
@@ -244,6 +250,85 @@ if ($menu_link_manager->hasDefinition('standard.front_page')) {
 // ---------------------------------------------------------------------------
 // Starter content (only when there is none yet).
 // ---------------------------------------------------------------------------
+$monthly_social_plan = [
+  'title' => 'Monthly social plan',
+  'alias' => '/documents/monthly-social-plan',
+  'type' => 'template',
+  'filename' => 'monthly-social-plan.htm',
+  'summary' => 'A one-page plan for a month of posts across your channels.',
+  'content' => <<<'HTML'
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Monthly Social Plan</title>
+</head>
+<body>
+  <h1>Monthly Social Plan</h1>
+  <p><strong>Month:</strong> ____________________</p>
+  <p><strong>Channels:</strong> ____________________</p>
+  <p><strong>Main theme this month:</strong> ____________________</p>
+  <p><strong>Link to promote:</strong> ____________________</p>
+
+  <h2>Week 1</h2>
+  <ul><li>Post 1 - date / channel / topic / format / who approves</li><li>Post 2 - date / channel / topic / format / who approves</li></ul>
+  <h2>Week 2</h2>
+  <ul><li>Post 1 - date / channel / topic / format / who approves</li><li>Post 2 - date / channel / topic / format / who approves</li></ul>
+  <h2>Week 3</h2>
+  <ul><li>Post 1 - date / channel / topic / format / who approves</li><li>Post 2 - date / channel / topic / format / who approves</li></ul>
+  <h2>Week 4</h2>
+  <ul><li>Post 1 - date / channel / topic / format / who approves</li><li>Post 2 - date / channel / topic / format / who approves</li></ul>
+
+  <h2>Stories and short video ideas</h2>
+  <p>____________________________________________________________</p>
+  <h2>Dates to remember</h2>
+  <p>____________________________________________________________</p>
+
+  <h2>End-of-month review</h2>
+  <p><strong>What worked:</strong> __________________________________________</p>
+  <p><strong>What did not:</strong> _________________________________________</p>
+  <p><strong>Change for next month:</strong> _________________________________</p>
+</body>
+</html>
+HTML,
+];
+$directory = 'public://documents';
+\Drupal::service('file_system')->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+$monthly_plan_uri = $directory . '/' . $monthly_social_plan['filename'];
+$monthly_plan_files = \Drupal::entityTypeManager()->getStorage('file')->loadByProperties(['uri' => $monthly_plan_uri]);
+$monthly_plan_file = reset($monthly_plan_files);
+$monthly_plan_path = \Drupal::service('file_system')->realpath($monthly_plan_uri);
+if (!$monthly_plan_file || !$monthly_plan_path || !is_file($monthly_plan_path)) {
+  $monthly_plan_file = \Drupal::service('file.repository')->writeData($monthly_social_plan['content'], $monthly_plan_uri, FileExists::Replace);
+}
+
+$document_storage = \Drupal::entityTypeManager()->getStorage('node');
+$monthly_plan_ids = $document_storage->getQuery()
+  ->accessCheck(FALSE)
+  ->condition('type', 'document')
+  ->condition('title', $monthly_social_plan['title'])
+  ->range(0, 1)
+  ->execute();
+if ($monthly_plan_ids) {
+  $monthly_plan_node = $document_storage->load(reset($monthly_plan_ids));
+  if ((int) $monthly_plan_node->get('field_file')->target_id !== (int) $monthly_plan_file->id()) {
+    $monthly_plan_node->set('field_file', ['target_id' => $monthly_plan_file->id()])->save();
+  }
+}
+else {
+  Node::create([
+    'type' => 'document',
+    'title' => $monthly_social_plan['title'],
+    'path' => ['alias' => $monthly_social_plan['alias']],
+    'field_summary' => $monthly_social_plan['summary'],
+    'field_doc_type' => $monthly_social_plan['type'],
+    'field_file' => ['target_id' => $monthly_plan_file->id()],
+    'uid' => 1,
+    'status' => 1,
+  ])->save();
+}
+
 $node_storage = \Drupal::entityTypeManager()->getStorage('node');
 $existing = $node_storage->getQuery()->accessCheck(FALSE)->condition('type', 'service')->range(0, 1)->execute();
 if ($existing) {
@@ -308,7 +393,6 @@ $create([
 
 // Documents, each with a real downloadable file.
 $directory = 'public://documents';
-\Drupal::service('file_system')->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
 $documents = [
   [
     'title' => 'Website project brief',
@@ -325,14 +409,6 @@ $documents = [
     'filename' => 'content-handover-checklist.txt',
     'summary' => 'What to gather before the build starts, so content does not hold up the launch.',
     'content' => "CONTENT HANDOVER CHECKLIST\n==========================\n\nBrand\n[ ] Logo files (SVG or high-resolution PNG)\n[ ] Colours and fonts, if defined\n\nText\n[ ] Home page introduction\n[ ] One page per service or product\n[ ] About page\n[ ] Contact details and opening hours\n[ ] Legal pages (privacy, terms, cookies)\n\nMedia\n[ ] Photos you have the rights to use\n[ ] Captions and alt text for each image\n[ ] Documents to publish (PDF or source files)\n\nAccess\n[ ] Domain registrar login or a contact who has it\n[ ] Hosting details, if existing\n[ ] Social channel handles and admin access\n\nPeople\n[ ] Who signs off content\n[ ] Who will edit the site after launch\n",
-  ],
-  [
-    'title' => 'Monthly social plan',
-    'alias' => '/documents/monthly-social-plan',
-    'type' => 'template',
-    'filename' => 'monthly-social-plan.txt',
-    'summary' => 'A one-page plan for a month of posts across your channels.',
-    'content' => "MONTHLY SOCIAL PLAN\n===================\n\nMonth:\nChannels:\nMain theme this month:\nLink to promote (page on the website):\n\nWeek 1\n  Post 1 - date / channel / topic / format / who approves\n  Post 2 - date / channel / topic / format / who approves\n\nWeek 2\n  Post 1 -\n  Post 2 -\n\nWeek 3\n  Post 1 -\n  Post 2 -\n\nWeek 4\n  Post 1 -\n  Post 2 -\n\nStories and short video ideas:\n\nDates to remember (events, holidays, launches):\n\nEnd-of-month review\n  What worked:\n  What did not:\n  Change for next month:\n",
   ],
 ];
 foreach ($documents as $document) {
