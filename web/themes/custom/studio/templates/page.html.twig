@@ -1,0 +1,47 @@
+<div class="site{{ is_front ? ' is-front' }}">
+
+  <header class="site-header">
+    <div class="wrap site-header__inner">
+      <a class="brand" href="{{ front_page }}" rel="home">{{ site_name }}</a>
+      <div class="site-nav">{{ page.primary_menu }}</div>
+      <a class="btn btn--small" href="{{ path('contact.site_page') }}">{{ 'Start a project'|t }}</a>
+    </div>
+  </header>
+
+  {% if page.highlighted %}
+    <div class="wrap admin-bits">{{ page.highlighted }}</div>
+  {% endif %}
+
+  <main id="main-content" class="{{ is_front ? 'main--front' : 'wrap main--page' }}">
+    {{ page.content }}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap site-footer__inner">
+      <div>
+        <p class="brand brand--footer">{{ site_name }}</p>
+        {% if site_slogan %}<p>{{ site_slogan }}</p>{% endif %}
+      </div>
+      <nav aria-label="{{ 'Footer'|t }}">
+        <ul>
+          <li><a href="{{ path('studio_site.services') }}">{{ 'Services'|t }}</a></li>
+          <li><a href="{{ path('studio_site.work') }}">{{ 'Work'|t }}</a></li>
+          <li><a href="{{ path('studio_site.documents') }}">{{ 'Documents'|t }}</a></li>
+          <li><a href="{{ path('contact.site_page') }}">{{ 'Contact'|t }}</a></li>
+        </ul>
+      </nav>
+      {% if social_links %}
+        <nav aria-label="{{ 'Social channels'|t }}">
+          <ul>
+            {% for link in social_links %}
+              <li><a href="{{ link.url }}" rel="noopener" target="_blank">{{ link.title }} &nearr;</a></li>
+            {% endfor %}
+          </ul>
+        </nav>
+      {% endif %}
+    </div>
+    {{ page.footer }}
+    <div class="wrap site-footer__legal">&copy; {{ year }} {{ site_name }}</div>
+  </footer>
+
+</div>

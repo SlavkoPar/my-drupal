@@ -1,0 +1,37 @@
+<?php
+
+/**
+ * @file
+ * Preprocess functions for the Studio theme.
+ */
+
+/**
+ * Implements hook_preprocess_page().
+ */
+function studio_preprocess_page(array &$variables): void {
+  $variables['site_name'] = \Drupal::config('system.site')->get('name');
+  $variables['site_slogan'] = \Drupal::config('system.site')->get('slogan');
+  $variables['year'] = date('Y');
+
+  // Footer links: every published social channel that has a URL.
+  $variables['social_links'] = [];
+  $entity_type_manager = \Drupal::entityTypeManager();
+  if ($entity_type_manager->hasDefinition('node')) {
+    $storage = $entity_type_manager->getStorage('node');
+    $ids = $storage->getQuery()
+      ->accessCheck(TRUE)
+      ->condition('type', 'channel')
+      ->condition('status', 1)
+      ->exists('field_url')
+      ->sort('created')
+      ->execute();
+    foreach ($storage->loadMultiple($ids) as $node) {
+      $variables['social_links'][] = [
+        'title' => $node->label(),
+        'url' => $node->get('field_url')->first()->getUrl()->toString(),
+      ];
+    }
+  }
+  $variables['#cache']['tags'][] = 'node_list';
+  $variables['#cache']['tags'][] = 'config:system.site';
+}

@@ -1,0 +1,32 @@
+<?php
+
+/**
+ * @file
+ * Theme hooks for the studio site pages.
+ */
+
+/**
+ * Implements hook_theme().
+ */
+function studio_site_theme(): array {
+  return [
+    'studio_home' => [
+      'variables' => [
+        'services' => [],
+        'projects' => [],
+        'documents' => [],
+        'channels' => [],
+      ],
+    ],
+    'studio_listing' => [
+      'variables' => [
+        'kind' => '',
+        'intro' => '',
+        'items' => [],
+        'empty' => '',
+        'extra' => NULL,
+        'more_url' => '',
+      ],
+    ],
+  ];
+}

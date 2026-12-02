@@ -1,0 +1,38 @@
+studio_site.home:
+  path: '/home'
+  defaults:
+    _controller: '\Drupal\studio_site\Controller\StudioController::home'
+  requirements:
+    _permission: 'access content'
+
+studio_site.services:
+  path: '/services'
+  defaults:
+    _controller: '\Drupal\studio_site\Controller\StudioController::services'
+    _title: 'Services'
+  requirements:
+    _permission: 'access content'
+
+studio_site.work:
+  path: '/work'
+  defaults:
+    _controller: '\Drupal\studio_site\Controller\StudioController::work'
+    _title: 'Work'
+  requirements:
+    _permission: 'access content'
+
+studio_site.documents:
+  path: '/documents'
+  defaults:
+    _controller: '\Drupal\studio_site\Controller\StudioController::documents'
+    _title: 'Documents'
+  requirements:
+    _permission: 'access content'
+
+studio_site.social:
+  path: '/social'
+  defaults:
+    _controller: '\Drupal\studio_site\Controller\StudioController::social'
+    _title: 'Social channels'
+  requirements:
+    _permission: 'access content'

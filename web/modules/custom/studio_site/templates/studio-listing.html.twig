@@ -1,0 +1,18 @@
+<div class="listing listing--{{ kind }}">
+  <p class="lead">{{ intro }}</p>
+  {% if items %}
+    <div class="grid grid--{{ kind }}">
+      {% for item in items %}
+        {% include '@studio_site/studio-card.html.twig' with {item: item, index: loop.index0} only %}
+      {% endfor %}
+    </div>
+  {% else %}
+    <p>{{ empty }}</p>
+  {% endif %}
+  {% if extra %}
+    <article class="listing__extra">
+      {{ extra }}
+      <p><a class="btn" href="{{ path('contact.site_page') }}">{{ 'Ask about social media'|t }}</a></p>
+    </article>
+  {% endif %}
+</div>

@@ -1,0 +1,38 @@
+{#
+  One card. Variables: item (see StudioController::item), index (0-based).
+#}
+{% if item.kind == 'service' %}
+  <a class="card card--service" href="{{ item.url }}">
+    <span class="card__num">{{ '%02d'|format(index + 1) }}</span>
+    <h3>{{ item.title }}</h3>
+    <p>{{ item.summary }}</p>
+    <span class="card__more">{{ 'Read more'|t }} &rarr;</span>
+  </a>
+{% elseif item.kind == 'project' %}
+  <a class="card card--project" href="{{ item.url }}">
+    <span class="card__cover card__cover--{{ index % 3 + 1 }}" aria-hidden="true"><span>{{ item.title|first }}</span></span>
+    <h3>{{ item.title }}</h3>
+    {% if item.client %}<p class="card__meta">{{ item.client }}</p>{% endif %}
+    <p>{{ item.summary }}</p>
+    {% if item.tags %}
+      <ul class="tags">{% for tag in item.tags %}<li>{{ tag }}</li>{% endfor %}</ul>
+    {% endif %}
+  </a>
+{% elseif item.kind == 'document' %}
+  <div class="card card--document">
+    <p class="card__meta">{{ item.doc_type }}{% if item.file_ext %} &middot; {{ item.file_ext }}{% endif %}</p>
+    <h3><a href="{{ item.url }}">{{ item.title }}</a></h3>
+    <p>{{ item.summary }}</p>
+    {% if item.file_url %}
+      <a class="card__more" href="{{ item.file_url }}" download>{{ 'Download'|t }} &darr;</a>
+    {% endif %}
+  </div>
+{% elseif item.kind == 'channel' %}
+  <div class="card card--channel">
+    <h3>{{ item.title }}</h3>
+    <p>{{ item.summary }}</p>
+    {% if item.link %}
+      <a class="card__more" href="{{ item.link }}" rel="noopener" target="_blank">{{ 'Follow us'|t }} &nearr;</a>
+    {% endif %}
+  </div>
+{% endif %}

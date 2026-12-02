@@ -1,0 +1,84 @@
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">{{ 'Your Digital Care Partner'|t }}</p>
+    <h1>{{ 'One partner. Ongoing care.'|t }} <em>{{ 'Continuous growth.'|t }}</em></h1>
+    <p class="hero__lead">{{ 'We bring website management, social media, creative content, and digital advertising together in one seamless service.'|t }}</p>
+    <p class="hero__lead hero__lead--small">{{ 'Whether you need regular updates, fresh ideas, better online visibility, or ongoing digital support, WebCory helps your business stay current, consistent, and competitive.'|t }}</p>
+    <p class="hero__actions">
+      <a class="btn" href="{{ path('contact.site_page') }}">{{ 'Start a project'|t }}</a>
+      <a class="btn btn--ghost" href="{{ path('studio_site.services') }}">{{ 'See the services'|t }}</a>
+    </p>
+  </div>
+</section>
+
+{% if services %}
+<section class="band">
+  <div class="wrap">
+    <header class="band__head">
+      <h2>{{ 'Services'|t }}</h2>
+      <a href="{{ path('studio_site.services') }}">{{ 'All services'|t }} &rarr;</a>
+    </header>
+    <div class="grid grid--service">
+      {% for item in services %}
+        {% include '@studio_site/studio-card.html.twig' with {item: item, index: loop.index0} only %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if projects %}
+<section class="band band--dark">
+  <div class="wrap">
+    <header class="band__head">
+      <h2>{{ 'Recent work'|t }}</h2>
+      <a href="{{ path('studio_site.work') }}">{{ 'All work'|t }} &rarr;</a>
+    </header>
+    <div class="grid grid--project">
+      {% for item in projects %}
+        {% include '@studio_site/studio-card.html.twig' with {item: item, index: loop.index0} only %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if channels %}
+<section class="band">
+  <div class="wrap">
+    <header class="band__head">
+      <h2>{{ 'Channels we manage'|t }}</h2>
+      <a href="{{ path('studio_site.social') }}">{{ 'How it works'|t }} &rarr;</a>
+    </header>
+    <ul class="channel-row">
+      {% for item in channels %}
+        <li>{% if item.link %}<a href="{{ item.link }}" rel="noopener" target="_blank">{{ item.title }} &nearr;</a>{% else %}{{ item.title }}{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+{% if documents %}
+<section class="band band--tint">
+  <div class="wrap">
+    <header class="band__head">
+      <h2>{{ 'Documents'|t }}</h2>
+      <a href="{{ path('studio_site.documents') }}">{{ 'All documents'|t }} &rarr;</a>
+    </header>
+    <div class="grid grid--document">
+      {% for item in documents %}
+        {% include '@studio_site/studio-card.html.twig' with {item: item, index: loop.index0} only %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="cta">
+  <div class="wrap">
+    <h2>{{ 'You focus on your business.'|t }}</h2>
+    <p>{{ 'We take care of your digital presence.'|t }}</p>
+    <a class="btn" href="{{ path('contact.site_page') }}">{{ 'Write to us'|t }}</a>
+  </div>
+</section>

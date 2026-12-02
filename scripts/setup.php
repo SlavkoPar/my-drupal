@@ -1,0 +1,355 @@
+<?php
+
+/**
+ * @file
+ * Sets up content types, fields, menus, blocks and starter content.
+ *
+ * Run with: drush php:script /opt/setup/setup.php
+ * Safe to run again: existing items are left alone.
+ */
+
+use Drupal\block\Entity\Block;
+use Drupal\Core\File\FileExists;
+use Drupal\Core\File\FileSystemInterface;
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\menu_link_content\Entity\MenuLinkContent;
+use Drupal\node\Entity\Node;
+use Drupal\node\Entity\NodeType;
+
+/**
+ * Creates a node type if it does not exist yet.
+ */
+function studio_setup_type(string $id, string $name, string $description): void {
+  if (!NodeType::load($id)) {
+    NodeType::create([
+      'type' => $id,
+      'name' => $name,
+      'description' => $description,
+      'display_submitted' => FALSE,
+      'new_revision' => TRUE,
+    ])->save();
+    print "Created content type: $name\n";
+  }
+}
+
+/**
+ * Adds a field to a node type and shows it on the form and the page.
+ */
+function studio_setup_field(string $bundle, string $name, string $type, string $label, int $weight, array $options = []): void {
+  if (!FieldStorageConfig::loadByName('node', $name)) {
+    FieldStorageConfig::create([
+      'field_name' => $name,
+      'entity_type' => 'node',
+      'type' => $type,
+      'cardinality' => $options['cardinality'] ?? 1,
+      'settings' => $options['storage'] ?? [],
+    ])->save();
+  }
+  if (FieldConfig::loadByName('node', $bundle, $name)) {
+    return;
+  }
+  FieldConfig::create([
+    'field_name' => $name,
+    'entity_type' => 'node',
+    'bundle' => $bundle,
+    'label' => $label,
+    'description' => $options['description'] ?? '',
+    'required' => $options['required'] ?? FALSE,
+    'settings' => $options['field'] ?? [],
+  ])->save();
+
+  $displays = \Drupal::service('entity_display.repository');
+  $displays->getFormDisplay('node', $bundle)
+    ->setComponent($name, ['weight' => $weight])
+    ->save();
+  $displays->getViewDisplay('node', $bundle)
+    ->setComponent($name, ['weight' => $weight, 'label' => $options['label'] ?? 'hidden'])
+    ->save();
+}
+
+/**
+ * Adds the shared summary and body fields.
+ */
+function studio_setup_text_fields(string $bundle, bool $with_body = TRUE): void {
+  studio_setup_field($bundle, 'field_summary', 'string_long', 'Summary', 1, [
+    'description' => 'One or two sentences. Shown on cards and at the top of the page.',
+  ]);
+  if ($with_body) {
+    studio_setup_field($bundle, 'body', 'text_with_summary', 'Body', 5, [
+      'field' => ['display_summary' => FALSE],
+    ]);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Content types.
+// ---------------------------------------------------------------------------
+studio_setup_type('service', 'Service', 'Something the studio offers, such as web development.');
+studio_setup_text_fields('service');
+
+studio_setup_type('project', 'Project', 'A portfolio entry shown on the Work page.');
+studio_setup_text_fields('project');
+studio_setup_field('project', 'field_client', 'string', 'Client', 2, ['label' => 'inline']);
+studio_setup_field('project', 'field_services', 'entity_reference', 'Services', 3, [
+  'cardinality' => -1,
+  'label' => 'inline',
+  'storage' => ['target_type' => 'node'],
+  'field' => [
+    'handler' => 'default:node',
+    'handler_settings' => ['target_bundles' => ['service' => 'service']],
+  ],
+]);
+studio_setup_field('project', 'field_url', 'link', 'Link', 4, [
+  'label' => 'inline',
+  'field' => ['link_type' => 16, 'title' => 0],
+]);
+
+studio_setup_type('document', 'Document', 'A downloadable web document: template, checklist, guide.');
+studio_setup_text_fields('document');
+studio_setup_field('document', 'field_doc_type', 'list_string', 'Document type', 2, [
+  'label' => 'inline',
+  'required' => TRUE,
+  'storage' => [
+    'allowed_values' => [
+      'template' => 'Template',
+      'checklist' => 'Checklist',
+      'guide' => 'Guide',
+      'policy' => 'Policy',
+    ],
+  ],
+]);
+studio_setup_field('document', 'field_file', 'file', 'File', 3, [
+  'label' => 'above',
+  'storage' => ['uri_scheme' => 'public'],
+  'field' => [
+    'file_extensions' => 'pdf doc docx xls xlsx ppt pptx odt ods txt md',
+    'file_directory' => 'documents',
+  ],
+]);
+
+studio_setup_type('channel', 'Social channel', 'A social network the studio runs channels on.');
+studio_setup_text_fields('channel', FALSE);
+studio_setup_field('channel', 'field_url', 'link', 'Link', 4, [
+  'label' => 'inline',
+  'field' => ['link_type' => 16, 'title' => 0],
+]);
+
+// Content editors can manage all four types.
+$permissions = ['access site-wide contact form'];
+user_role_grant_permissions('anonymous', $permissions);
+user_role_grant_permissions('authenticated', $permissions);
+if (\Drupal::entityTypeManager()->getStorage('user_role')->load('content_editor')) {
+  $editor = [];
+  foreach (['service', 'project', 'document', 'channel'] as $bundle) {
+    foreach (['create %s content', 'edit own %s content', 'edit any %s content', 'delete own %s content', 'delete any %s content', 'view %s revisions', 'revert %s revisions'] as $pattern) {
+      $editor[] = sprintf($pattern, $bundle);
+    }
+  }
+  user_role_grant_permissions('content_editor', $editor);
+}
+
+// ---------------------------------------------------------------------------
+// Site settings.
+// ---------------------------------------------------------------------------
+\Drupal::configFactory()->getEditable('system.site')
+  ->set('page.front', '/home')
+  ->set('name', 'WebCory')
+  ->set('slogan', 'One partner. Ongoing care. Continuous growth.')
+  ->save();
+
+// Site-wide contact form at /contact.
+$contact_forms = \Drupal::entityTypeManager()->getStorage('contact_form');
+if (!$contact_forms->load('enquiry')) {
+  $contact_forms->create([
+    'id' => 'enquiry',
+    'label' => 'Start a project',
+    'recipients' => [\Drupal::config('system.site')->get('mail')],
+    'message' => 'Thank you. Your message has been sent.',
+  ])->save();
+}
+\Drupal::configFactory()->getEditable('contact.settings')->set('default_form', 'enquiry')->save();
+
+// ---------------------------------------------------------------------------
+// Blocks for the Studio theme.
+// ---------------------------------------------------------------------------
+$block_storage = \Drupal::entityTypeManager()->getStorage('block');
+if (!$block_storage->load('studiosite_content')) {
+  foreach ($block_storage->loadByProperties(['theme' => 'studio']) as $block) {
+    $block->delete();
+  }
+  $blocks = [
+    ['studiosite_messages', 'system_messages_block', 'highlighted', 0, 'Status messages'],
+    ['studiosite_local_tasks', 'local_tasks_block', 'highlighted', 1, 'Tabs'],
+    ['studiosite_local_actions', 'local_actions_block', 'highlighted', 2, 'Actions'],
+    ['studiosite_page_title', 'page_title_block', 'content', 0, 'Page title'],
+    ['studiosite_content', 'system_main_block', 'content', 1, 'Main content'],
+    ['studiosite_main_menu', 'system_menu_block:main', 'primary_menu', 0, 'Main navigation'],
+  ];
+  foreach ($blocks as [$id, $plugin, $region, $weight, $label]) {
+    Block::create([
+      'id' => $id,
+      'theme' => 'studio',
+      'plugin' => $plugin,
+      'region' => $region,
+      'weight' => $weight,
+      'settings' => ['label' => $label, 'label_display' => '0'],
+    ])->save();
+  }
+  print "Placed blocks for the Studio theme\n";
+}
+
+// ---------------------------------------------------------------------------
+// Main menu.
+// ---------------------------------------------------------------------------
+$menu_storage = \Drupal::entityTypeManager()->getStorage('menu_link_content');
+$links = [
+  'Services' => 'internal:/services',
+  'Work' => 'internal:/work',
+  'Documents' => 'internal:/documents',
+  'Social' => 'internal:/social',
+  'Contact' => 'internal:/contact',
+];
+$weight = 0;
+foreach ($links as $title => $uri) {
+  $weight++;
+  if (!$menu_storage->loadByProperties(['menu_name' => 'main', 'link__uri' => $uri])) {
+    MenuLinkContent::create([
+      'title' => $title,
+      'link' => ['uri' => $uri],
+      'menu_name' => 'main',
+      'weight' => $weight,
+    ])->save();
+  }
+}
+// The logo already links home, so the default "Home" link is not needed.
+$menu_link_manager = \Drupal::service('plugin.manager.menu.link');
+if ($menu_link_manager->hasDefinition('standard.front_page')) {
+  $menu_link_manager->updateDefinition('standard.front_page', ['enabled' => 0]);
+}
+
+// ---------------------------------------------------------------------------
+// Starter content (only when there is none yet).
+// ---------------------------------------------------------------------------
+$node_storage = \Drupal::entityTypeManager()->getStorage('node');
+$existing = $node_storage->getQuery()->accessCheck(FALSE)->condition('type', 'service')->range(0, 1)->execute();
+if ($existing) {
+  print "Starter content already present, nothing added\n";
+  return;
+}
+
+$time = \Drupal::time()->getRequestTime() - 3600;
+$create = function (array $values) use (&$time): Node {
+  $time += 60;
+  if (isset($values['body'])) {
+    $values['body'] = ['value' => $values['body'], 'format' => 'basic_html'];
+  }
+  $node = Node::create($values + ['uid' => 1, 'status' => 1, 'created' => $time]);
+  $node->save();
+  return $node;
+};
+
+$services = [];
+$services['social'] = $create([
+  'type' => 'service',
+  'title' => 'Social Media Care & Growth',
+  'path' => ['alias' => '/services/social-media-care-growth'],
+  'field_summary' => 'We help businesses stay active, relevant, and visible on social media.',
+  'body' => '<p>From everyday content management to creative campaigns and paid advertising, we take care of your social media presence so you can focus on running your business.</p><h2>Our services include</h2><ul><li>Social Media Management (Facebook, Instagram &amp; LinkedIn)</li><li>Content Creation &amp; Scheduling</li><li>Creative Graphics, Reels &amp; Short Videos</li><li>Social Media Strategy &amp; Content Planning</li><li>Community Management &amp; Engagement</li><li>Meta Advertising (Facebook &amp; Instagram Ads)</li><li>Campaign Management &amp; Optimization</li><li>Audience Growth &amp; Brand Awareness</li><li>Performance Monitoring &amp; Reporting</li><li>Ongoing Social Media Support &amp; Development</li></ul>',
+]);
+$services['web'] = $create([
+  'type' => 'service',
+  'title' => 'Website Care & Growth',
+  'path' => ['alias' => '/services/website-care-growth'],
+  'field_summary' => 'Your website should never stand still. We keep it updated, relevant, secure, and optimized to support your business goals.',
+  'body' => '<p>From regular content updates to SEO improvements and ongoing website development, we make sure your digital presence continues to evolve.</p><h2>Our services include</h2><ul><li>Website Management &amp; Maintenance</li><li>Website Content Updates &amp; Optimization</li><li>CMS Management (Drupal, WordPress &amp; Other Platforms)</li><li>SEO &amp; Search Visibility Optimization</li><li>GEO &amp; AEO (AI Search Optimization)</li><li>Website Performance Monitoring</li><li>Google Analytics 4 &amp; Google Search Console</li><li>Landing Page Creation &amp; Updates</li><li>User Experience (UX) Improvements</li><li>Technical Maintenance &amp; Developer Coordination</li><li>Website Enhancements &amp; Ongoing Development</li><li>Continuous Website Support &amp; Optimization</li></ul>',
+]);
+
+$create([
+  'type' => 'project',
+  'title' => 'Sample project: company website',
+  'path' => ['alias' => '/work/sample-company-website'],
+  'field_client' => 'Sample entry',
+  'field_summary' => 'Example portfolio entry. Replace it with a real project: what the client needed, what was built, what changed.',
+  'field_services' => [$services['web']->id()],
+  'body' => '<p>This is placeholder text. Edit this project in the CMS to describe a real one, or delete it.</p>',
+]);
+$create([
+  'type' => 'project',
+  'title' => 'Sample project: document library',
+  'path' => ['alias' => '/work/sample-document-library'],
+  'field_client' => 'Sample entry',
+  'field_summary' => 'Example portfolio entry for a web documents project. Replace it with a real one.',
+  'field_services' => [$services['web']->id()],
+  'body' => '<p>This is placeholder text. Edit this project in the CMS to describe a real one, or delete it.</p>',
+]);
+$create([
+  'type' => 'project',
+  'title' => 'Sample project: social launch',
+  'path' => ['alias' => '/work/sample-social-launch'],
+  'field_client' => 'Sample entry',
+  'field_summary' => 'Example portfolio entry for a social channels project. Replace it with a real one.',
+  'field_services' => [$services['social']->id()],
+  'body' => '<p>This is placeholder text. Edit this project in the CMS to describe a real one, or delete it.</p>',
+]);
+
+// Documents, each with a real downloadable file.
+$directory = 'public://documents';
+\Drupal::service('file_system')->prepareDirectory($directory, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
+$documents = [
+  [
+    'title' => 'Website project brief',
+    'alias' => '/documents/website-project-brief',
+    'type' => 'template',
+    'filename' => 'website-project-brief.txt',
+    'summary' => 'Ten questions to answer before a website project starts. Fill it in and send it with your enquiry.',
+    'content' => "WEBSITE PROJECT BRIEF\n=====================\n\n1. About you\n   Organisation, what you do, who to contact.\n\n2. Why now\n   What prompted this project? What is wrong with the current site, if there is one?\n\n3. Goals\n   What should the site achieve in its first year? How will you know it worked?\n\n4. Audience\n   Who visits, and what do they come to do?\n\n5. Content\n   What pages and content exist already? What needs to be written or photographed?\n\n6. Features\n   Forms, booking, shop, languages, document library, anything else.\n\n7. Editing\n   Who will update the site, and how often?\n\n8. Look and feel\n   Existing brand material. Sites you like and why.\n\n9. Social channels\n   Which channels do you use? Should we manage them for you?\n\n10. Timing and budget\n    Target launch date, fixed deadlines, budget range.\n",
+  ],
+  [
+    'title' => 'Content handover checklist',
+    'alias' => '/documents/content-handover-checklist',
+    'type' => 'checklist',
+    'filename' => 'content-handover-checklist.txt',
+    'summary' => 'What to gather before the build starts, so content does not hold up the launch.',
+    'content' => "CONTENT HANDOVER CHECKLIST\n==========================\n\nBrand\n[ ] Logo files (SVG or high-resolution PNG)\n[ ] Colours and fonts, if defined\n\nText\n[ ] Home page introduction\n[ ] One page per service or product\n[ ] About page\n[ ] Contact details and opening hours\n[ ] Legal pages (privacy, terms, cookies)\n\nMedia\n[ ] Photos you have the rights to use\n[ ] Captions and alt text for each image\n[ ] Documents to publish (PDF or source files)\n\nAccess\n[ ] Domain registrar login or a contact who has it\n[ ] Hosting details, if existing\n[ ] Social channel handles and admin access\n\nPeople\n[ ] Who signs off content\n[ ] Who will edit the site after launch\n",
+  ],
+  [
+    'title' => 'Monthly social plan',
+    'alias' => '/documents/monthly-social-plan',
+    'type' => 'template',
+    'filename' => 'monthly-social-plan.txt',
+    'summary' => 'A one-page plan for a month of posts across your channels.',
+    'content' => "MONTHLY SOCIAL PLAN\n===================\n\nMonth:\nChannels:\nMain theme this month:\nLink to promote (page on the website):\n\nWeek 1\n  Post 1 - date / channel / topic / format / who approves\n  Post 2 - date / channel / topic / format / who approves\n\nWeek 2\n  Post 1 -\n  Post 2 -\n\nWeek 3\n  Post 1 -\n  Post 2 -\n\nWeek 4\n  Post 1 -\n  Post 2 -\n\nStories and short video ideas:\n\nDates to remember (events, holidays, launches):\n\nEnd-of-month review\n  What worked:\n  What did not:\n  Change for next month:\n",
+  ],
+];
+foreach ($documents as $document) {
+  $file = \Drupal::service('file.repository')->writeData($document['content'], $directory . '/' . $document['filename'], FileExists::Replace);
+  $create([
+    'type' => 'document',
+    'title' => $document['title'],
+    'path' => ['alias' => $document['alias']],
+    'field_summary' => $document['summary'],
+    'field_doc_type' => $document['type'],
+    'field_file' => ['target_id' => $file->id()],
+  ]);
+}
+
+$channels = [
+  ['Facebook', 'Page management, community replies and Meta advertising.', NULL],
+  ['Instagram', 'Posts, stories, reels and Meta advertising. Find us as @enkywebstudio.', 'https://www.instagram.com/enkywebstudio/'],
+  ['LinkedIn', 'Company pages and posts for a professional audience.', NULL],
+];
+foreach ($channels as [$title, $summary, $url]) {
+  $values = [
+    'type' => 'channel',
+    'title' => $title,
+    'path' => ['alias' => '/social/' . strtolower($title)],
+    'field_summary' => $summary,
+  ];
+  if ($url) {
+    $values['field_url'] = ['uri' => $url];
+  }
+  $create($values);
+}
+
+print "Created starter content\n";
