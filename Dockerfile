@@ -12,6 +12,7 @@ COPY web/modules/custom /opt/drupal/web/modules/custom
 COPY web/themes/custom /opt/drupal/web/themes/custom
 COPY scripts /opt/setup
 COPY docker/settings.hosted.php /opt/hosted/settings.php
+COPY docker/settings.mail.php /opt/hosted/settings.mail.php
 COPY docker/entrypoint.sh /usr/local/bin/site-entrypoint
 RUN sed -i 's/\r$//' /usr/local/bin/site-entrypoint && chmod +x /usr/local/bin/site-entrypoint
 

@@ -40,3 +40,6 @@ $hosts[] = 'localhost';
 foreach ($hosts as $host) {
   $settings['trusted_host_patterns'][] = '^' . preg_quote($host) . '$';
 }
+
+// Outgoing email (SMTP_* and SITE_MAIL variables).
+include '/opt/hosted/settings.mail.php';

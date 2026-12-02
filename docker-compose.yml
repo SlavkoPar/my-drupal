@@ -23,11 +23,24 @@ services:
         condition: service_healthy
     ports:
       - "${SITE_PORT:-8080}:80"
+    environment:
+      # Local mail goes to Mailpit: read it at http://localhost:8025
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SITE_MAIL: hello@webcory.test
     volumes:
       - ./web/modules/custom:/opt/drupal/web/modules/custom
       - ./web/themes/custom:/opt/drupal/web/themes/custom
       - ./scripts:/opt/setup:ro
+      - ./docker/settings.mail.php:/opt/hosted/settings.mail.php:ro
       - drupal_sites:/opt/drupal/web/sites
+
+  # Catches every email the local site sends. Nothing leaves your machine.
+  mailpit:
+    image: axllent/mailpit
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
 
 volumes:
   db_data:

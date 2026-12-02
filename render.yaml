@@ -9,7 +9,7 @@ databases:
 
 services:
   - type: web
-    name: webcory
+    name: lola
     runtime: docker
     plan: starter
     region: frankfurt
@@ -35,3 +35,16 @@ services:
       # Add custom domains here once you attach them, comma separated.
       - key: DRUPAL_TRUSTED_HOSTS
         value: ""
+      # Outgoing email. Render asks for these values when the Blueprint is
+      # applied; they are never stored in the repository.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      # "From" address, also where contact form messages are delivered.
+      - key: SITE_MAIL
+        sync: false

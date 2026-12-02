@@ -170,6 +170,19 @@ if (!$contact_forms->load('enquiry')) {
 }
 \Drupal::configFactory()->getEditable('contact.settings')->set('default_form', 'enquiry')->save();
 
+// Deliver contact messages to SITE_MAIL, unless the recipients were already
+// changed in the CMS to a real address.
+if ($site_mail = getenv('SITE_MAIL') ?: getenv('SMTP_FROM')) {
+  $enquiry = $contact_forms->load('enquiry');
+  $current = $enquiry->getRecipients();
+  $untouched = !$current || !array_filter($current, fn($address) => !str_ends_with($address, '@example.com'));
+  if ($untouched) {
+    $enquiry->setRecipients([$site_mail])->save();
+    print "Contact form now delivers to $site_mail
+";
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Blocks for the Studio theme.
 // ---------------------------------------------------------------------------

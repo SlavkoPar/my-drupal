@@ -40,6 +40,8 @@ if ("$bootstrap" -notmatch 'Successful') {
     --account-name=admin "--account-pass=$($cfg.ADMIN_PASSWORD)" -y
 }
 
+docker compose exec -T -u www-data drupal sh /opt/setup/enable-mail-settings.sh
+
 Invoke-Drush pm:install studio_site -y
 Invoke-Drush theme:install studio -y
 Invoke-Drush config:set system.theme default studio -y
@@ -47,4 +49,5 @@ Invoke-Drush php:script /opt/setup/setup.php
 Invoke-Drush cache:rebuild
 
 "`nSite:  http://localhost:$($cfg.SITE_PORT)"
+"Mail:  http://localhost:8025  (local inbox for everything the site sends)"
 "Admin: http://localhost:$($cfg.SITE_PORT)/user/login  (user: admin, password: ADMIN_PASSWORD in .env)"
