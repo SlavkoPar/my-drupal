@@ -41,7 +41,14 @@
       {% endif %}
     </div>
     {{ page.footer }}
-    <div class="wrap site-footer__legal">&copy; {{ year }} {{ site_name }}</div>
+    <div class="wrap site-footer__legal">
+      <span>&copy; {{ year }} {{ site_name }}</span>
+      {% if logged_in %}
+        <a href="{{ path('user.logout') }}">{{ 'Log out'|t }}</a>
+      {% else %}
+        <a href="{{ path('user.login') }}">{{ 'Log in'|t }}</a>
+      {% endif %}
+    </div>
   </footer>
 
 </div>

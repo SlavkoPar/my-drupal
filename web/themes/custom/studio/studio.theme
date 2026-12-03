@@ -34,4 +34,6 @@ function studio_preprocess_page(array &$variables): void {
   }
   $variables['#cache']['tags'][] = 'node_list';
   $variables['#cache']['tags'][] = 'config:system.site';
+  // The footer shows "Log in" or "Log out".
+  $variables['#cache']['contexts'][] = 'user.roles:authenticated';
 }
