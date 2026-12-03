@@ -16,6 +16,11 @@ if (-not (Test-Path .env)) {
   ) | Set-Content .env
 }
 
+# An .env written before the owner account existed has no password for it.
+if (-not (Select-String -Path .env -Pattern '^OWNER_PASSWORD=' -Quiet)) {
+  Add-Content .env "OWNER_PASSWORD=$(New-Secret)"
+}
+
 $cfg = @{}
 Get-Content .env | Where-Object { $_ -match '=' } | ForEach-Object {
   $k, $v = $_ -split '=', 2
@@ -51,3 +56,4 @@ Invoke-Drush cache:rebuild
 "`nSite:  http://localhost:$($cfg.SITE_PORT)"
 "Mail:  http://localhost:8025  (local inbox for everything the site sends)"
 "Admin: http://localhost:$($cfg.SITE_PORT)/user/login  (user: admin, password: ADMIN_PASSWORD in .env)"
+"Owner: http://localhost:$($cfg.SITE_PORT)/user/login  (user: owner, password: OWNER_PASSWORD in .env)"

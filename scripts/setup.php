@@ -5,7 +5,8 @@
  * Sets up content types, fields, menus, blocks and starter content.
  *
  * Run with: drush php:script /opt/setup/setup.php
- * Safe to run again: existing items are left alone.
+ * Safe to run again: existing items are left alone, and starter items the
+ * owner renamed or deleted in the CMS are not created again.
  */
 
 use Drupal\block\Entity\Block;
@@ -79,6 +80,28 @@ function studio_setup_text_fields(string $bundle, bool $with_body = TRUE): void 
     studio_setup_field($bundle, 'body', 'text_with_summary', 'Body', 5, [
       'field' => ['display_summary' => FALSE],
     ]);
+  }
+}
+
+/**
+ * Tells whether a starter item was already created on this site.
+ *
+ * Starter items (content, menu links, site name) are created once. After
+ * that they belong to the site owner: if they rename or delete one in the
+ * CMS, it must not come back on the next deploy.
+ */
+function studio_setup_seeded(string $key): bool {
+  return in_array($key, \Drupal::state()->get('studio_setup.seeded', []), TRUE);
+}
+
+/**
+ * Records that a starter item exists, so it is never created again.
+ */
+function studio_setup_mark_seeded(string $key): void {
+  $seeded = \Drupal::state()->get('studio_setup.seeded', []);
+  if (!in_array($key, $seeded, TRUE)) {
+    $seeded[] = $key;
+    \Drupal::state()->set('studio_setup.seeded', $seeded);
   }
 }
 
@@ -169,16 +192,46 @@ if (\Drupal::entityTypeManager()->getStorage('user_role')->load('content_editor'
     }
   }
   user_role_grant_permissions('content_editor', $editor);
+
+  // The site owner's account: user "owner" with the Content editor role,
+  // created once with the password from OWNER_PASSWORD. After that the
+  // account is the owner's: a changed password or name is left alone.
+  $owner_password = getenv('OWNER_PASSWORD');
+  if ($owner_password && !studio_setup_seeded('user:owner')) {
+    $users = \Drupal::entityTypeManager()->getStorage('user');
+    if (!$users->loadByProperties(['name' => 'owner'])) {
+      $owner_mail = getenv('SITE_MAIL') ?: 'owner@example.com';
+      if ($users->loadByProperties(['mail' => $owner_mail])) {
+        $owner_mail = 'owner@example.com';
+      }
+      $users->create([
+        'name' => 'owner',
+        'mail' => $owner_mail,
+        'pass' => $owner_password,
+        'status' => 1,
+        'roles' => ['content_editor'],
+      ])->save();
+      print "Created user: owner (Content editor)\n";
+    }
+    studio_setup_mark_seeded('user:owner');
+  }
 }
 
 // ---------------------------------------------------------------------------
 // Site settings.
 // ---------------------------------------------------------------------------
-\Drupal::configFactory()->getEditable('system.site')
-  ->set('page.front', '/home')
-  ->set('name', 'WebCory')
-  ->set('slogan', 'One partner. Ongoing care. Continuous growth.')
-  ->save();
+$site = \Drupal::configFactory()->getEditable('system.site');
+$site->set('page.front', '/home');
+// The name and slogan are set once, then left to the owner. A site that
+// already has a slogan was set up before this check existed: keep its values.
+if (!studio_setup_seeded('site:name')) {
+  if (!$site->get('slogan')) {
+    $site->set('name', 'WebCory')
+      ->set('slogan', 'One partner. Ongoing care. Continuous growth.');
+  }
+  studio_setup_mark_seeded('site:name');
+}
+$site->save();
 
 // Site-wide contact form at /contact.
 $contact_forms = \Drupal::entityTypeManager()->getStorage('contact_form');
@@ -249,6 +302,9 @@ $links = [
 $weight = 0;
 foreach ($links as $title => $uri) {
   $weight++;
+  if (studio_setup_seeded("menu:$uri")) {
+    continue;
+  }
   if (!$menu_storage->loadByProperties(['menu_name' => 'main', 'link__uri' => $uri])) {
     MenuLinkContent::create([
       'title' => $title,
@@ -257,16 +313,34 @@ foreach ($links as $title => $uri) {
       'weight' => $weight,
     ])->save();
   }
+  studio_setup_mark_seeded("menu:$uri");
 }
 // The logo already links home, so the default "Home" link is not needed.
-$menu_link_manager = \Drupal::service('plugin.manager.menu.link');
-if ($menu_link_manager->hasDefinition('standard.front_page')) {
-  $menu_link_manager->updateDefinition('standard.front_page', ['enabled' => 0]);
+if (!studio_setup_seeded('menu:home-disabled')) {
+  $menu_link_manager = \Drupal::service('plugin.manager.menu.link');
+  if ($menu_link_manager->hasDefinition('standard.front_page')) {
+    $menu_link_manager->updateDefinition('standard.front_page', ['enabled' => 0]);
+  }
+  studio_setup_mark_seeded('menu:home-disabled');
 }
 
 // ---------------------------------------------------------------------------
-// Starter documents and plant examples are ensured for existing sites too.
+// Starter documents and plant examples: each is created once per site, also
+// on sites installed before it was added here.
 // ---------------------------------------------------------------------------
+$node_storage = \Drupal::entityTypeManager()->getStorage('node');
+$time = \Drupal::time()->getRequestTime() - 3600;
+$create = function (array $values) use (&$time): Node {
+  $time += 60;
+  if (isset($values['body'])) {
+    $values['body'] = ['value' => $values['body'], 'format' => 'basic_html'];
+  }
+  $node = Node::create($values + ['uid' => 1, 'status' => 1, 'created' => $time]);
+  $node->save();
+  return $node;
+};
+
+if (!studio_setup_seeded('document:monthly-social-plan')) {
 $monthly_social_plan = [
   'title' => 'Monthly social plan',
   'alias' => '/documents/monthly-social-plan',
@@ -345,18 +419,8 @@ else {
     'status' => 1,
   ])->save();
 }
-
-$node_storage = \Drupal::entityTypeManager()->getStorage('node');
-$time = \Drupal::time()->getRequestTime() - 3600;
-$create = function (array $values) use (&$time): Node {
-  $time += 60;
-  if (isset($values['body'])) {
-    $values['body'] = ['value' => $values['body'], 'format' => 'basic_html'];
-  }
-  $node = Node::create($values + ['uid' => 1, 'status' => 1, 'created' => $time]);
-  $node->save();
-  return $node;
-};
+studio_setup_mark_seeded('document:monthly-social-plan');
+}
 
 $plants = [
   [
@@ -401,6 +465,9 @@ $plants = [
   ],
 ];
 foreach ($plants as $plant) {
+  if (studio_setup_seeded('plant:' . $plant['alias'])) {
+    continue;
+  }
   $plant_ids = $node_storage->getQuery()
     ->accessCheck(FALSE)
     ->condition('type', 'plant')
@@ -414,10 +481,13 @@ foreach ($plants as $plant) {
     $values['path'] = ['alias' => $plant['alias']];
     $create($values);
   }
+  studio_setup_mark_seeded('plant:' . $plant['alias']);
 }
 
+// The rest of the starter content is created once, on a site with no services.
 $existing = $node_storage->getQuery()->accessCheck(FALSE)->condition('type', 'service')->range(0, 1)->execute();
-if ($existing) {
+if ($existing || studio_setup_seeded('content:starter')) {
+  studio_setup_mark_seeded('content:starter');
   print "Starter content already present; plant examples checked\n";
   return;
 }
@@ -516,4 +586,5 @@ foreach ($channels as [$title, $summary, $url]) {
   $create($values);
 }
 
+studio_setup_mark_seeded('content:starter');
 print "Created starter content\n";

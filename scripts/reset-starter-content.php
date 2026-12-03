@@ -18,4 +18,10 @@ if (count($ids) !== $expected || $revisions !== $expected) {
   exit(1);
 }
 $storage->delete($storage->loadMultiple($ids));
+// Let setup.php create the starter content again.
+$seeded = \Drupal::state()->get('studio_setup.seeded', []);
+\Drupal::state()->set('studio_setup.seeded', array_values(array_filter(
+  $seeded,
+  fn($key) => !preg_match('/^(content|document|plant):/', $key),
+)));
 print "Starter content cleared\n";

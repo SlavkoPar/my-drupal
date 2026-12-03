@@ -28,6 +28,8 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
       SITE_MAIL: hello@webcory.test
+      # Password for the "owner" user (Content editor role), from .env.
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
     volumes:
       - ./web/modules/custom:/opt/drupal/web/modules/custom
       - ./web/themes/custom:/opt/drupal/web/themes/custom

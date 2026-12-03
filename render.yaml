@@ -30,6 +30,10 @@ services:
       # installed. Read it under the service's Environment tab.
       - key: DRUPAL_ADMIN_PASSWORD
         generateValue: true
+      # Password for the "owner" user (Content editor role), used once when
+      # that account is created. Read it under the service's Environment tab.
+      - key: OWNER_PASSWORD
+        generateValue: true
       - key: PORT
         value: "80"
       # Add custom domains here once you attach them, comma separated.
