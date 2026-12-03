@@ -141,13 +141,29 @@ studio_setup_field('channel', 'field_url', 'link', 'Link', 4, [
   'field' => ['link_type' => 16, 'title' => 0],
 ]);
 
-// Content editors can manage all four types.
+studio_setup_type('plant', 'Plant', 'An indoor plant with practical growing and care information.');
+studio_setup_text_fields('plant');
+studio_setup_field('plant', 'field_botanical_name', 'string', 'Botanical name', 2, ['label' => 'inline']);
+studio_setup_field('plant', 'field_light', 'string', 'Light', 3, ['label' => 'inline']);
+studio_setup_field('plant', 'field_watering', 'string', 'Watering', 4, ['label' => 'inline']);
+studio_setup_field('plant', 'field_care_level', 'list_string', 'Care level', 5, [
+  'label' => 'inline',
+  'storage' => [
+    'allowed_values' => [
+      'easy' => 'Easy',
+      'moderate' => 'Moderate',
+      'advanced' => 'Advanced',
+    ],
+  ],
+]);
+
+// Content editors can manage all five types.
 $permissions = ['access site-wide contact form'];
 user_role_grant_permissions('anonymous', $permissions);
 user_role_grant_permissions('authenticated', $permissions);
 if (\Drupal::entityTypeManager()->getStorage('user_role')->load('content_editor')) {
   $editor = [];
-  foreach (['service', 'project', 'document', 'channel'] as $bundle) {
+  foreach (['service', 'project', 'document', 'channel', 'plant'] as $bundle) {
     foreach (['create %s content', 'edit own %s content', 'edit any %s content', 'delete own %s content', 'delete any %s content', 'view %s revisions', 'revert %s revisions'] as $pattern) {
       $editor[] = sprintf($pattern, $bundle);
     }
@@ -228,6 +244,7 @@ $links = [
   'Documents' => 'internal:/documents',
   'Social' => 'internal:/social',
   'Contact' => 'internal:/contact',
+  'Plants' => 'internal:/plants',
 ];
 $weight = 0;
 foreach ($links as $title => $uri) {
@@ -248,7 +265,7 @@ if ($menu_link_manager->hasDefinition('standard.front_page')) {
 }
 
 // ---------------------------------------------------------------------------
-// Starter content (only when there is none yet).
+// Starter documents and plant examples are ensured for existing sites too.
 // ---------------------------------------------------------------------------
 $monthly_social_plan = [
   'title' => 'Monthly social plan',
@@ -330,12 +347,6 @@ else {
 }
 
 $node_storage = \Drupal::entityTypeManager()->getStorage('node');
-$existing = $node_storage->getQuery()->accessCheck(FALSE)->condition('type', 'service')->range(0, 1)->execute();
-if ($existing) {
-  print "Starter content already present, nothing added\n";
-  return;
-}
-
 $time = \Drupal::time()->getRequestTime() - 3600;
 $create = function (array $values) use (&$time): Node {
   $time += 60;
@@ -346,6 +357,70 @@ $create = function (array $values) use (&$time): Node {
   $node->save();
   return $node;
 };
+
+$plants = [
+  [
+    'title' => 'Monstera deliciosa',
+    'alias' => '/plants/monstera-deliciosa',
+    'field_botanical_name' => 'Monstera deliciosa',
+    'field_light' => 'Bright, indirect light',
+    'field_watering' => 'Water when the top 2-3 cm of soil feels dry.',
+    'field_care_level' => 'moderate',
+    'field_summary' => 'A bold, tropical climber known for its large, naturally split leaves.',
+    'body' => '<p>Give this Monstera room to climb and rotate it occasionally so each side gets light. Let the top layer of soil dry between waterings, and use a pot with good drainage.</p>',
+  ],
+  [
+    'title' => 'Snake plant',
+    'alias' => '/plants/snake-plant',
+    'field_botanical_name' => 'Dracaena trifasciata',
+    'field_light' => 'Low to bright, indirect light',
+    'field_watering' => 'Let the soil dry out completely before watering.',
+    'field_care_level' => 'easy',
+    'field_summary' => 'An architectural, drought-tolerant plant that adapts to a range of light levels.',
+    'body' => '<p>Snake plants prefer to dry between waterings. Use a free-draining potting mix, and take care not to leave the roots sitting in water.</p>',
+  ],
+  [
+    'title' => 'Golden pothos',
+    'alias' => '/plants/golden-pothos',
+    'field_botanical_name' => 'Epipremnum aureum',
+    'field_light' => 'Medium to bright, indirect light',
+    'field_watering' => 'Water when the top few centimetres of soil are dry.',
+    'field_care_level' => 'easy',
+    'field_summary' => 'A forgiving trailing vine with heart-shaped leaves that bring greenery to shelves and hanging pots.',
+    'body' => '<p>Place pothos in indirect light for the strongest leaf colour. Trim long stems to encourage fuller growth, and allow the soil surface to dry before watering again.</p>',
+  ],
+  [
+    'title' => 'Spider plant',
+    'alias' => '/plants/spider-plant',
+    'field_botanical_name' => 'Chlorophytum comosum',
+    'field_light' => 'Bright, indirect light',
+    'field_watering' => 'Water when the top layer of soil is dry.',
+    'field_care_level' => 'easy',
+    'field_summary' => 'A resilient houseplant with arching striped leaves and small plantlets on trailing stems.',
+    'body' => '<p>Keep a spider plant in bright, indirect light and water when the surface of the mix dries. It can produce small plantlets that are easy to root in their own pots.</p>',
+  ],
+];
+foreach ($plants as $plant) {
+  $plant_ids = $node_storage->getQuery()
+    ->accessCheck(FALSE)
+    ->condition('type', 'plant')
+    ->condition('title', $plant['title'])
+    ->range(0, 1)
+    ->execute();
+  if (!$plant_ids) {
+    $values = $plant;
+    unset($values['alias']);
+    $values['type'] = 'plant';
+    $values['path'] = ['alias' => $plant['alias']];
+    $create($values);
+  }
+}
+
+$existing = $node_storage->getQuery()->accessCheck(FALSE)->condition('type', 'service')->range(0, 1)->execute();
+if ($existing) {
+  print "Starter content already present; plant examples checked\n";
+  return;
+}
 
 $services = [];
 $services['social'] = $create([

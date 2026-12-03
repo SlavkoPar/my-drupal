@@ -36,3 +36,11 @@ studio_site.social:
     _title: 'Social channels'
   requirements:
     _permission: 'access content'
+
+studio_site.plants:
+  path: '/plants'
+  defaults:
+    _controller: '\Drupal\studio_site\Controller\StudioController::plants'
+    _title: 'Plants'
+  requirements:
+    _permission: 'access content'

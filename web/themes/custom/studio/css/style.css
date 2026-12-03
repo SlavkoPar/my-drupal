@@ -204,3 +204,17 @@ input:hover, textarea:hover, select:hover { border-color: var(--muted); }
 .grid--service { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .grid--service .card { padding: 2.2rem; }
 .grid--service .card h3 { font-size: 1.6rem; }
+
+.card--plant { padding: 0 0 1.5rem; overflow: hidden; }
+.card--plant > :not(.plant-card__cover) { margin-inline: 1.5rem; }
+.plant-card__cover {
+  display: grid; place-items: center; aspect-ratio: 16 / 9; margin-bottom: 1.2rem;
+  background: radial-gradient(circle at 70% 30%, #d2e8bd 0 10%, transparent 10.5%),
+    linear-gradient(135deg, #274b3a, #91b47b);
+  color: #fff; font: italic 5rem/1 var(--serif);
+}
+.plant-card__botanical { margin-top: -0.3rem; color: var(--muted); font: italic 1rem var(--serif); }
+.plant-card__details { display: grid; gap: 0.6rem; margin: 0.4rem 1.5rem; }
+.plant-card__details div { display: grid; grid-template-columns: 4rem 1fr; gap: 0.5rem; }
+.plant-card__details dt { color: var(--muted); font-size: 0.85rem; font-weight: 650; }
+.plant-card__details dd { margin: 0; font-size: 0.9rem; }

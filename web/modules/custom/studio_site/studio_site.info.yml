@@ -1,6 +1,6 @@
 name: Studio Site
 type: module
-description: 'Home page and listing pages (services, work, documents, social channels) for the web studio site.'
+description: 'Home page and listing pages (services, work, documents, social channels and plants) for the web studio site.'
 package: Custom
 core_version_requirement: ^10.3 || ^11
 dependencies:

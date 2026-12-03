@@ -35,4 +35,17 @@
       <a class="card__more" href="{{ item.link }}" rel="noopener" target="_blank">{{ 'Follow us'|t }} &nearr;</a>
     {% endif %}
   </div>
+{% elseif item.kind == 'plant' %}
+  <a class="card card--plant" href="{{ item.url }}">
+    <span class="plant-card__cover" aria-hidden="true"><span>{{ item.title|first }}</span></span>
+    <span class="card__meta">{{ item.care_level }} {{ 'care'|t }}</span>
+    <h3>{{ item.title }}</h3>
+    <span class="plant-card__botanical">{{ item.botanical_name }}</span>
+    <p>{{ item.summary }}</p>
+    <dl class="plant-card__details">
+      <div><dt>{{ 'Light'|t }}</dt><dd>{{ item.light }}</dd></div>
+      <div><dt>{{ 'Water'|t }}</dt><dd>{{ item.watering }}</dd></div>
+    </dl>
+    <span class="card__more">{{ 'Plant details'|t }} &rarr;</span>
+  </a>
 {% endif %}

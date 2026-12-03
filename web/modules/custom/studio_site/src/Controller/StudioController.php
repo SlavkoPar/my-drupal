@@ -64,6 +64,13 @@ class StudioController extends ControllerBase {
   }
 
   /**
+   * Plants listing.
+   */
+  public function plants(): array {
+    return $this->listing('plant', $this->t('A practical guide to choosing and caring for popular indoor plants.'));
+  }
+
+  /**
    * Builds a listing page for one content type.
    */
   protected function listing(string $bundle, $intro, string $direction = 'ASC'): array {
@@ -134,6 +141,13 @@ class StudioController extends ControllerBase {
         if ($node->hasField('field_url') && !$node->get('field_url')->isEmpty()) {
           $item['link'] = $node->get('field_url')->first()->getUrl()->toString();
         }
+        break;
+
+      case 'plant':
+        $item['botanical_name'] = $this->value($node, 'field_botanical_name');
+        $item['light'] = $this->value($node, 'field_light');
+        $item['watering'] = $this->value($node, 'field_watering');
+        $item['care_level'] = ucfirst($this->value($node, 'field_care_level'));
         break;
     }
     return $item;
